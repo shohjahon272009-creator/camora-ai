@@ -1,8 +1,12 @@
 """Kadr oluvchi: alohida oqim, faqat eng yangi kadrni saqlaydi."""
+import os
 import threading
 import time
 
 import cv2
+
+# DirectShow faqat Windows'da bor; Linux va macOS'da OpenCV o'zi tanlaydi
+WEBCAM_API = cv2.CAP_DSHOW if os.name == "nt" else cv2.CAP_ANY
 
 
 class Capture:
@@ -35,7 +39,7 @@ class Capture:
     def _open(self):
         s = self.source.strip()
         if s.isdigit():
-            cap = cv2.VideoCapture(int(s), cv2.CAP_DSHOW)
+            cap = cv2.VideoCapture(int(s), WEBCAM_API)
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
             return cap, False

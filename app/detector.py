@@ -75,7 +75,8 @@ class Detector:
     @staticmethod
     def _pick(core, m, size) -> _Net:
         """Har qurilmani sinab, to'g'ri natija beradigan eng tezini tanlaydi."""
-        img = cv2.imread(str(MODELS / "test.jpg"))
+        sample = MODELS / "test.jpg"   # bo'lmasa tasodifiy kadr bilan sinaladi (ogohlantirishsiz)
+        img = cv2.imread(str(sample)) if sample.exists() else None
         x = _prep(img, size) if img is not None else np.random.rand(1, 3, size, size).astype(np.float32)
         best, best_ms, ref = None, 1e9, None
         for dev in ["CPU"] + [d for d in core.available_devices if d != "CPU"]:

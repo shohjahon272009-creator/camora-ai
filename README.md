@@ -21,20 +21,30 @@ Kamera (RTSP yoki video) → odamni topish (D-FINE) → kuzatish → zona va qoi
 
 AI modellar kompyuterning o'zida ishlaydi, to'liq yozuv restorandan chiqmaydi. Yuz tanilmaydi.
 
-## Ishga tushirish (Windows, Python 3.13)
+## Ishga tushirish
 
-Kerak: [Ollama](https://ollama.com), ffmpeg, 8 GB RAM.
+Windows 11 va Python 3.13 da sinalgan. Kerak: [ffmpeg](https://ffmpeg.org) (signal klipi uchun), 8 GB RAM. [Ollama](https://ollama.com) ixtiyoriy: usiz ham dastur ishlaydi, lekin kiyim qoidasi ishlamaydi va navbat/kutish signallari AI qayta tekshiruvisiz chiqadi.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\pip install -r requirements.txt
 .\.venv\Scripts\python tools\model_yukla.py
 ollama pull qwen3-vl:2b
-Copy-Item .env.example .env    # DASHBOARD_PASSWORD ni to'ldiring
+Copy-Item .env.example .env
+notepad .env
 .\run.ps1
 ```
 
-Panel: http://127.0.0.1:8000. Kamera Sozlamalar sahifasida IP manzil orqali ulanadi (4 tagacha).
+Qadamlar nima qiladi:
+
+1. `pip install`: kutubxonalar (taxminan 0,5 GB joy oladi).
+2. `model_yukla.py`: odam topuvchi modelni Hugging Face'dan `models/` papkasiga yuklaydi (41,5 MB).
+3. `.env`: `DASHBOARD_PASSWORD` ga o'zingiz parol yozing. Bo'sh qolsa, panelga kirib bo'lmaydi.
+4. `run.ps1`: dasturni ishga tushiradi. Panel: http://127.0.0.1:8000
+
+Kamerasiz sinab ko'rish: `.env` da `CAMERA_SOURCE=0` noutbuk veb-kamerasini ochadi. Istalgan video faylni ham berish mumkin: `CAMERA_SOURCE=C:\video\zal.mp4`. Haqiqiy kamera Sozlamalar sahifasida IP manzil orqali ulanadi (4 tagacha).
+
+Linux yoki macOS (sinalmagan): `run.ps1` o'rniga `python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`, `.env` da `OLLAMA_URL=http://127.0.0.1:11434`.
 
 ## Testlar
 

@@ -14,7 +14,7 @@ from urllib.parse import quote, urlsplit
 import cv2
 import numpy as np
 
-from .capture import Capture
+from .capture import WEBCAM_API, Capture
 from .pipeline import Analyzer
 
 MAX_CAMERAS = 4                 # bitta noutbuk GPU'si uchun chegara
@@ -85,7 +85,7 @@ def _fail(text: str) -> dict:
 def probe(source: str, timeout: float = 12.0) -> dict:
     """Kameradan bitta kadr olib ko'radi, xato bo'lsa sababini oddiy so'z bilan aytadi."""
     if source.isdigit():
-        cap = cv2.VideoCapture(int(source), cv2.CAP_DSHOW)
+        cap = cv2.VideoCapture(int(source), WEBCAM_API)
         ok, frame = cap.read() if cap.isOpened() else (False, None)
         cap.release()
         if not ok:

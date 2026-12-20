@@ -1,6 +1,9 @@
 ﻿# Camora'ni ishga tushirish. Dashboard: http://127.0.0.1:8000
 Set-Location $PSScriptRoot
 if (-not (Test-Path .env)) { Copy-Item .env.example .env; Write-Host ".env yaratildi: DASHBOARD_PASSWORD ni to'ldiring." }
+if (-not (Select-String -Path .env -Pattern '^\s*DASHBOARD_PASSWORD\s*=\s*[^#\s]' -Quiet)) { Write-Host ".env faylida DASHBOARD_PASSWORD bo'sh. Parol yozing va qayta ishga tushiring: notepad .env" -ForegroundColor Yellow; exit 1 }
+if (-not (Test-Path models\dfine_s.onnx)) { Write-Host "Model topilmadi. Avval yuklang: .\.venv\Scripts\python tools\model_yukla.py" -ForegroundColor Yellow; exit 1 }
+if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { Write-Host "Diqqat: ffmpeg topilmadi, signal klipi yozilmaydi." -ForegroundColor Yellow }
 # Camora o'z Ollama nusxasini 11435-portda, rasm keshisiz ishga tushiradi (kesh 8 GB RAM'da modelni to'xtatib qo'yadi)
 $ollama = Join-Path $env:LOCALAPPDATA "Programs\Ollama\ollama.exe"
 $busy = Get-NetTCPConnection -LocalPort 11435 -State Listen -ErrorAction SilentlyContinue
