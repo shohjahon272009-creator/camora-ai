@@ -1,0 +1,32 @@
+.env
+.env.*
+!.env.example
+.venv/
+.vercel/
+data/
+models/
+yangi-versiya/
+pitch/
+*.pptx
+__pycache__/
+demo-video/kadr/
+demo-video/ovoz/
+demo-video/ish/
+demo-video/*.mp4
+demo-video/belgi.json
+docs/tahlil/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# repozitoriyda faqat kod: hujjat va media kompyuterda qoladi
+docs/
+onlayn-demo/media/
+# demo va video yasash skriptlari: faqat kompyuterda
+demo-video/
+onlayn-demo/
+onlayn-demo-*.py
+tools/roles_*.py
+tools/shippak_iz.py
+tools/yuz_xira.py
