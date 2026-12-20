@@ -214,6 +214,7 @@ class Cameras:
             a, on = u.analyzer, u.capture.connected
             out.append({"id": cid, "name": u.cam["name"], "kind": u.cam["kind"], "connected": on,
                         "fps": a.fps if on else 0.0, "det_ms": a.det_ms, "loop_ms": a.loop_ms,
+                        "error": bool(a.loop_error or a.model_error),   # tahlil ishlamayapti (matni faqat logda)
                         "zones": a.state + (a.extra if u.cam["kind"] == "kitchen" else [])})
         return out
 

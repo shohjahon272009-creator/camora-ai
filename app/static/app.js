@@ -111,11 +111,16 @@ async function api(path, opts) {
 }
 
 /* ---------- WebSocket ---------- */
+let wsDropped = false;
+const reopenListeners = new Set();
 function connectWs() {
   if (!loggedIn) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  const again = wsDropped;
   const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
   try { ws = new WebSocket(proto + location.host + '/api/ws'); } catch (e) { scheduleWs(); return; }
+  /* uzilishdan keyin qayta ulanganda jonli tasvir oqimi ham yangidan ochiladi */
+  ws.onopen = () => { if (again) { wsDropped = false; reopenListeners.forEach((f) => f()); } };
   ws.onmessage = (m) => {
     let d;
     try { d = JSON.parse(m.data); } catch (e) { return; }
@@ -128,7 +133,8 @@ function connectWs() {
       posListeners.forEach((f) => f(d));
     }
   };
-  ws.onclose = () => { ws = null; scheduleWs(); };
+  /* server qayta ishga tushsa kirish belgisi eskiradi: /me 401 bersa api() kirish oynasini ochadi */
+  ws.onclose = () => { ws = null; wsDropped = true; scheduleWs(); if (loggedIn) api('/me').catch(() => {}); };
   ws.onerror = () => { try { ws.close(); } catch (e) { /* hech narsa */ } };
 }
 function scheduleWs() {
@@ -264,7 +270,7 @@ function viewLive() {
       t.name.textContent = c.name;
       t.kind.textContent = CAM_KIND[c.kind] || c.kind;
       t.kind.style.display = t.kind.textContent === c.name ? 'none' : '';
-      t.fps.textContent = c.connected ? Number(c.fps).toFixed(1) + ' kadr/s' : '';
+      t.fps.textContent = !c.connected ? '' : c.error ? 'Tahlil ishlamayapti' : Number(c.fps).toFixed(1) + ' kadr/s';
       t.off.style.display = c.connected ? 'none' : '';
       const zs = c.zones || [];
       t.zones.replaceChildren(...(zs.length ? zs.map(zoneRow) : [el('div', { class: 'msg', text: "Zona yo'q. Sozlamalarda zona chizing." })]));
@@ -285,11 +291,13 @@ function viewLive() {
     } catch (e) { return; }
     boxes.forEach((b) => b.replaceChildren(el('h3', { text: 'Oxirgi cheklar' }), ...rows.map((r) => r.cloneNode(true))));
   }
+  const reopen = () => tiles.forEach((t, id) => { t.img.src = '/api/cameras/' + id + '/stream.mjpg?t=' + Date.now(); });
+  reopenListeners.add(reopen);
   posListeners.add(loadChecks);
   stateListeners.add(paint);
   if (lastState) paint(lastState);
   else bar.replaceChildren(el('span', { class: 'chip', text: 'Ulanmoqda...' }));
-  return () => { posListeners.delete(loadChecks); tiles.forEach((t) => t.img.removeAttribute('src')); };
+  return () => { posListeners.delete(loadChecks); reopenListeners.delete(reopen); tiles.forEach((t) => t.img.removeAttribute('src')); };
 }
 
 /* ---------- 2) Hodisalar ---------- */
@@ -405,15 +413,17 @@ function viewStock() {
       el('td', { text: Math.round(o.total).toLocaleString('ru-RU') + " so'm" }),
       el('td', null, el('span', { class: 'badge' + (o.status === 'open' ? ' accent' : ''), text: stn })));
   }
+  let loadFailed = false;
   async function load() {
     try {
       const [status, stock, orders] = await Promise.all([api('/pos/status'), api('/stock'), api('/pos/orders')]);
+      if (loadFailed) { msg.replaceChildren(); loadFailed = false; }
       st = status; paintStatus();
       stockBody.replaceChildren(...stock.map(stockRow));
       if (!stock.length) stockBody.replaceChildren(el('tr', null, el('td', { colspan: 4, class: 'muted', text: "Ombor ma'lumoti hali kelmagan" })));
       ordersBody.replaceChildren(...orders.map(orderRow));
       if (!orders.length) ordersBody.replaceChildren(el('tr', null, el('td', { colspan: 4, class: 'muted', text: "Bugun chek yo'q" })));
-    } catch (e) { if (e.message !== '401') retryBox(msg, load); }
+    } catch (e) { if (e.message !== '401') { loadFailed = true; retryBox(msg, load); } }
   }
   bSync.addEventListener('click', async () => {
     bSync.disabled = true; msg.textContent = 'Sinxronlanmoqda...';

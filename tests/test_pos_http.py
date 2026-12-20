@@ -84,7 +84,7 @@ class PosHttp(unittest.IsolatedAsyncioTestCase):
 
     def test_bad_values_do_not_break_sync(self):
         orders, stock = parse_payload({"orders": [{"external_id": 1, "closed_at": "kecha", "total": "x"}], "stock": [{"external_id": "a", "qty": None}]})
-        self.assertEqual((orders[0].closed_at, orders[0].total, stock[0].qty), (None, 0.0, 0.0))
+        self.assertEqual((orders[0].closed_at, orders[0].total, stock), (None, 0.0, []))
 
 
 if __name__ == "__main__":

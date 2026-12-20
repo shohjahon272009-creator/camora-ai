@@ -73,6 +73,44 @@ class AnalyzerResilience(unittest.TestCase):
         self.assertTrue(an._thread.is_alive())
         self.assertEqual(sum("kadrni tahlil qilishda xato" in str(c) for c in pr.call_args_list), 1)   # 10 s ichida bitta
 
+    def test_one_bad_event_does_not_drop_the_rest(self):
+        """Bir kadrda ikki hodisa: birinchisida on_event yiqilsa ham ikkinchisi yetib boradi; xato panelga ko'rinadi."""
+        an = self.make()
+        got, calls = [], []
+
+        def update(tracks, ts, w, h):
+            calls.append(ts)
+            return [{"type": "x", "zone_id": 1}, {"type": "y", "zone_id": 2}] if len(calls) == 1 else []
+
+        def on_event(ev):
+            if ev["type"] == "x":
+                raise RuntimeError("birinchi hodisa yiqildi")
+            got.append(ev["type"])
+        an.engine.update, an.on_event = update, on_event
+        errors = []
+        orig = time.sleep
+        with mock.patch("builtins.print"), mock.patch.object(pipeline.time, "sleep", lambda s: (errors.append(an.loop_error), orig(s))):
+            an.start()
+            self.assertTrue(wait_for(lambda: len(calls) >= 3))
+        self.assertEqual(got, ["y"])
+        self.assertTrue(any(e and "birinchi hodisa" in e for e in errors))      # xato paytida loop_error to'lgan
+        self.assertTrue(wait_for(lambda: an.loop_error is None))                # toza kadrdan keyin tozalanadi
+
+    def test_events_survive_draw_error(self):
+        """Chizish yiqilsa ham qoidalar chiqargan hodisa yo'qolmaydi (qoida uni qayta chiqarmaydi)."""
+        an = self.make()
+        got, calls = [], []
+
+        def update(tracks, ts, w, h):
+            calls.append(ts)
+            return [{"type": "y", "zone_id": 2}] if len(calls) == 1 else []
+        an.engine.update, an.on_event = update, lambda ev: got.append(ev["type"])
+        an._draw = mock.Mock(side_effect=[RuntimeError("chizish yiqildi")] + [np.zeros((120, 160, 3), np.uint8)] * 1000)
+        with mock.patch("builtins.print"):
+            an.start()
+            self.assertTrue(wait_for(lambda: len(calls) >= 3 and an.latest_jpeg is not None))
+        self.assertEqual(got, ["y"])
+
     def test_model_retried_after_failure(self):
         """Model birinchi urinishda yuklanmasa, keyingisida yuklanadi va model_error tozalanadi."""
         tries = []

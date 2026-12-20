@@ -712,6 +712,12 @@ class EventLifeApi(TmpMixin, ApiMixin, unittest.IsolatedAsyncioTestCase):
         r = await self.anon.get("/api/events", headers={"Cookie": api_mod.COOKIE.encode() + b"=99999999999.\xe9"})
         self.assertEqual(r.status_code, 401)
 
+    async def test_odd_digits_in_cookie_give_401(self):
+        """'²' isdigit() dan o'tadi, int() esa yiqiladi; juda uzun raqam ham shunday: 500 emas, 401 bo'lishi kerak."""
+        for raw in (b"=\xb2.abc", b"=" + b"9" * 5000 + b".abc"):
+            r = await self.anon.get("/api/events", headers={"Cookie": api_mod.COOKIE.encode() + raw})
+            self.assertEqual(r.status_code, 401, raw[:8])
+
     async def test_zone_bad_input(self):
         good = {"name": "Stol 1", "kind": "table", "polygon": SQUARE}
         bad = {
@@ -971,7 +977,9 @@ class PosEdge(TmpMixin, unittest.IsolatedAsyncioTestCase):
         self.assertEqual([o.external_id for o in orders], ["a", "b", "['x']"])
         self.assertEqual((orders[0].table_ref, orders[0].opened_at, orders[0].closed_at, orders[0].total), (None, None, None, 0.0))
         self.assertEqual((orders[1].table_ref, orders[1].status, orders[2].total), (None, "weird", 1000.5))
-        self.assertEqual([(s.external_id, s.name, s.qty) for s in stock], [("s", "s", 0.0)])
+        self.assertEqual(stock, [])                     # qoldig'i yo'q tovar 0 deb olinmaydi (soxta "kam qoldi" bo'lmasin)
+        self.assertEqual([(s.external_id, s.qty) for s in parse_payload({"stock": [{"external_id": "s", "qty": 0}, {"external_id": "t", "qty": ""}]})[1]],
+                         [("s", 0.0)])                  # haqiqiy 0 esa saqlanadi
         self.assertEqual(parse_payload({}), ([], []))
         self.assertEqual(parse_payload({"orders": None, "stock": None}), ([], []))
 

@@ -39,6 +39,7 @@ class Analyzer:
         self.make_detector = make_detector  # model tahlil oqimida yuklanadi, server kutib qolmaydi
         self.detector: Detector | None = None
         self.model_error: str | None = None
+        self.loop_error: str | None = None  # oxirgi kadr tahlilidagi xato; toza kadrdan keyin None
         self.cfgs = [self._cfg(z) for z in zones]
         self.fps_target = fps
         self.on_event = on_event            # callable(dict), boshqa oqimdan chaqiriladi
@@ -141,9 +142,13 @@ class Analyzer:
                 dets = self.detector.detect(frame)
                 self.det_ms = round(self.det_ms * 0.9 + (time.perf_counter() - t_det) * 100, 1)
             except Exception as e:  # noqa: BLE001
-                print(f"[analyzer] topishda xato: {e!r}")
+                self.loop_error = repr(e)
+                if time.time() - self._err_at >= ERR_LOG_SEC:
+                    self._err_at = time.time()
+                    print(f"[analyzer] topishda xato: {e!r}")
                 time.sleep(0.2)
                 continue
+            err, events = None, []
             try:
                 h, w = frame.shape[:2]
                 tracks = self.tracker.update(dets, ts)
@@ -160,19 +165,26 @@ class Analyzer:
                         self.buffer.append((ts, self.latest_jpeg))
                         while self.buffer and ts - self.buffer[0][0] > BUFFER_SEC:
                             self.buffer.popleft()
-                for ev in events:
+            except Exception as e:  # noqa: BLE001
+                err = e                                 # kutilmagan xato oqimni o'ldirmasin
+            # qoidalar hodisani bir marta chiqaradi: chizish yoki bitta hodisadagi xato qolganlarini yo'qotmasin
+            for ev in events:
+                try:
                     ev["demo"] = self.demo
                     if ev["type"] in ("wait_notice", "wait_alert", "wait_escalate", "queue_alert"):
                         ev["frame"] = frame
                         ev["polygon"] = next((z.polygon for z in self.engine_zones() if z.id == ev["zone_id"]), None)
                     self.on_event(ev)
-            except Exception as e:  # noqa: BLE001
-                # kutilmagan xato oqimni o'ldirmasin: panel kamerani "ulangan" deb ko'rsatib turadi
+                except Exception as e:  # noqa: BLE001
+                    err = e
+            if err is not None:
+                self.loop_error = repr(err)             # panel kamerani "tahlil ishlamayapti" deb ko'rsatadi
                 if time.time() - self._err_at >= ERR_LOG_SEC:
                     self._err_at = time.time()
-                    print(f"[analyzer] kadrni tahlil qilishda xato: {e!r}")
+                    print(f"[analyzer] kadrni tahlil qilishda xato: {err!r}")
                 time.sleep(0.2)
                 continue
+            self.loop_error = None
             self.loop_ms = round(self.loop_ms * 0.9 + (time.time() - now) * 100, 1)
 
     def engine_zones(self) -> list[ZoneCfg]:

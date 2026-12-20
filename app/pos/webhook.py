@@ -58,9 +58,9 @@ def parse_payload(data: dict) -> tuple[list[Order], list[StockItem]]:
     for s in rows("stock"):
         if not isinstance(s, dict) or "external_id" not in s:
             continue
-        qty = _num(s.get("qty"))
+        qty = _num(s["qty"]) if s.get("qty") not in (None, "") else None
         if qty is None:
-            continue  # qoldiq o'qilmadi: tovar o'tkazib yuboriladi
+            continue  # qoldiq yo'q yoki o'qilmadi: 0 deb olinsa soxta "kam qoldi" signali ketadi
         stock.append(StockItem(str(s["external_id"]), str(s.get("name") or s["external_id"]),
                                str(s.get("unit") or ""), qty))
     return orders, stock

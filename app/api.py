@@ -166,7 +166,7 @@ def build(app_state) -> APIRouter:
         if not token or "." not in token:
             return False
         exp, _ = token.split(".", 1)
-        return exp.isdigit() and int(exp) > time.time() and hmac.compare_digest(token.encode(), sign(int(exp)).encode())
+        return exp.isascii() and exp.isdigit() and len(exp) < 12 and int(exp) > time.time() and hmac.compare_digest(token.encode(), sign(int(exp)).encode())
 
     def auth(request: Request):
         if not valid(request.cookies.get(COOKIE)):
